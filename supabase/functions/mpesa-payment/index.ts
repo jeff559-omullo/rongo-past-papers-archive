@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { PREMIUM_PRICE_KES } from './paymentRules.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -13,7 +14,8 @@ interface PaymentRequest {
   action?: 'status';
 }
 
-const CALLBACK_URL = 'https://zjecjayanqsjomtnsxmh.supabase.co/functions/v1/mpesa-callback'
+const SUPABASE_URL = (Deno.env.get('SUPABASE_URL') ?? '').replace(/\/+$/, '')
+const CALLBACK_URL = `${SUPABASE_URL}/functions/v1/mpesa-callback`
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -33,12 +35,12 @@ serve(async (req) => {
     const baseUrl = (Deno.env.get('MEGAPAY_BASE_URL') ?? 'https://megapay.co.ke/backend/v1').replace(/\/+$/, '')
 
     const supabaseService = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
+      SUPABASE_URL,
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     )
 
     const body: PaymentRequest = await req.json()
-    const { phoneNumber, amount, paymentId, action } = body
+      const { phoneNumber, paymentId, action } = body
 
     if (!paymentId) {
       return new Response(
@@ -135,6 +137,20 @@ serve(async (req) => {
       throw new Error('Payment gateway not configured')
     }
 
+    const { data: pendingPayment, error: paymentLookupError } = await supabaseService
+      .from('user_payments')
+      .select('amount, status')
+      .eq('id', paymentId)
+      .maybeSingle()
+
+    if (paymentLookupError) throw paymentLookupError
+    if (!pendingPayment || pendingPayment.status !== 'pending') {
+      throw new Error('A pending payment could not be found.')
+    }
+    if (Number(pendingPayment.amount) !== PREMIUM_PRICE_KES) {
+      throw new Error('The payment amount does not match the current price.')
+    }
+
     // Normalise phone to 2547XXXXXXXX / 2541XXXXXXXX
     let msisdn = phoneNumber.trim().replace(/\s+/g, '')
     if (msisdn.startsWith('+')) msisdn = msisdn.substring(1)
@@ -143,7 +159,7 @@ serve(async (req) => {
 
     // Unique numeric reference we can match in the callback
     const reference = `${Date.now()}`.slice(-9)
-    const payAmount = String(amount ?? 50)
+    const payAmount = String(PREMIUM_PRICE_KES)
 
     console.log('Sending MegaPay STK push', { msisdn, payAmount, reference, paymentId })
 

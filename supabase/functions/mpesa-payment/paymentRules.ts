@@ -1,0 +1,1 @@
+export const PREMIUM_PRICE_KES = 50;

@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796111534159,
+      "tag": "0000_initialize_rongo_app_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796111817845,
+      "tag": "0001_tighten_access_policies",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796111825453,
+      "tag": "0002_restrict_access_helpers",
+      "breakpoints": true
+    }
+  ]
+}

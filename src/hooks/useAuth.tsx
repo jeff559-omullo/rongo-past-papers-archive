@@ -30,15 +30,20 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
 
     try {
-      const { data, error } = await supabase.rpc('user_has_access', {
-        user_uuid: user.id
-      });
+      const { data, error } = await supabase
+        .from('user_payments')
+        .select('id')
+        .eq('user_id', user.id)
+        .eq('status', 'completed')
+        .gt('expires_at', new Date().toISOString())
+        .limit(1)
+        .maybeSingle();
 
       if (error) {
         console.error('Error checking access:', error);
         setHasAccess(false);
       } else {
-        setHasAccess(data || false);
+        setHasAccess(Boolean(data));
       }
     } catch (error) {
       console.error('Error checking access:', error);

@@ -16,9 +16,12 @@ export const useSupabaseFileUpload = () => {
     setUploadProgress(0);
 
     try {
+      if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+        throw new Error('Only PDF files can be uploaded.');
+      }
+
       // Generate a unique file name to avoid conflicts
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`;
+      const fileName = `${Date.now()}-${Math.random().toString(36).substring(2)}.pdf`;
       const filePath = `papers/${fileName}`;
 
       console.log('Starting file upload:', { fileName, fileSize: file.size });
@@ -39,7 +42,8 @@ export const useSupabaseFileUpload = () => {
         .from('papers')
         .upload(filePath, file, {
           cacheControl: '3600',
-          upsert: false
+          upsert: false,
+          contentType: 'application/pdf',
         });
 
       clearInterval(progressInterval);
@@ -51,15 +55,10 @@ export const useSupabaseFileUpload = () => {
 
       console.log('Upload successful:', data);
 
-      // Get the public URL for the uploaded file
-      const { data: { publicUrl } } = supabase.storage
-        .from('papers')
-        .getPublicUrl(filePath);
-
       setUploadProgress(100);
 
       return {
-        fileUrl: publicUrl,
+        fileUrl: data.path,
         fileName: file.name
       };
     } catch (error) {

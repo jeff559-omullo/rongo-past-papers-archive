@@ -83,9 +83,12 @@ const Admin = () => {
       }
 
       try {
-        const { data, error } = await supabase.rpc('is_admin', {
-          _user_id: user.id
-        });
+        const { data, error } = await supabase
+          .from('user_roles')
+          .select('role')
+          .eq('user_id', user.id)
+          .eq('role', 'admin')
+          .maybeSingle();
 
         if (error) {
           console.error('Error checking admin status:', error);

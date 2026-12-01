@@ -18,21 +18,19 @@ serve(async (req) => {
   }
 
   try {
-    const { fileUrl } = await req.json();
-    
-    if (!fileUrl) {
-      throw new Error("fileUrl is required");
+    const formData = await req.formData();
+    const file = formData.get('file');
+    if (!(file instanceof File)) {
+      throw new Error('Upload a PDF file to extract its text.');
+    }
+    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+      throw new Error('Only PDF files can be processed.');
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      throw new Error('PDF files must be 10 MB or smaller.');
     }
 
-    console.log("Fetching PDF from:", fileUrl);
-
-    // Fetch the PDF file
-    const pdfResponse = await fetch(fileUrl);
-    if (!pdfResponse.ok) {
-      throw new Error(`Failed to fetch PDF: ${pdfResponse.statusText}`);
-    }
-
-    const pdfBuffer = await pdfResponse.arrayBuffer();
+    const pdfBuffer = await file.arrayBuffer();
     
     console.log("Parsing PDF with pdf-parse...");
     

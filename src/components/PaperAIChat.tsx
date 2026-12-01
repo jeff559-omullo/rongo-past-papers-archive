@@ -4,6 +4,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Send, Loader2, Sparkles, Upload } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { supabase } from '@/integrations/supabase/client';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -15,11 +16,9 @@ interface PaperAIChatProps {
     title: string;
     course?: { code: string; name: string };
   };
-  paperText?: string;
-  isExtracting?: boolean;
 }
 
-const PaperAIChat: React.FC<PaperAIChatProps> = ({ paper, paperText = '', isExtracting = false }) => {
+const PaperAIChat: React.FC<PaperAIChatProps> = ({ paper }) => {
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'assistant',
@@ -38,24 +37,16 @@ I can help you with:
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
-  const [uploadedText, setUploadedText] = useState<string>(paperText);
+  const [uploadedText, setUploadedText] = useState<string>('');
   const [isPaperLoaded, setIsPaperLoaded] = useState(false);
   const [showManualInput, setShowManualInput] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
 
   useEffect(() => {
-    // If we already have paper text (e.g., passed from viewer), mark as loaded
-    if (uploadedText && uploadedText.trim().length > 0) {
-      setIsPaperLoaded(true);
-    }
-  }, [uploadedText]);
-
-  useEffect(() => {
     scrollRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  // Upload and extract text from PDF
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -68,21 +59,19 @@ I can help you with:
       const formData = new FormData();
       formData.append('file', file);
 
-      const res = await fetch('https://zjecjayanqsjomtnsxmh.supabase.co/functions/v1/extract-paper-text', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpqZWNqYXlhbnFzam9tdG5zeG1oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTE3MTQ0OTQsImV4cCI6MjA2NzI5MDQ5NH0.vbFI2_wKy0B-jpLmCLdk6jHVdG9gTHjxEXrlH4E6F_I`,
-        },
-        body: formData,
-      });
+      const { data: result, error: extractionError } = await supabase.functions.invoke<{
+        success: boolean;
+        text: string;
+        error?: string;
+      }>('extract-paper-text', { body: formData });
+      if (extractionError) throw extractionError;
 
-      const result = await res.json();
-      if (result.success && result.text) {
-        const text: string = String(result.text);
+      if (result?.success && result.text) {
+        const text = String(result.text);
         setUploadedText(text);
         setIsPaperLoaded(true);
         const len = text.trim().length;
-        const looksScanned = len < 800; // Heuristic: likely image-based with minimal text
+        const looksScanned = len < 800;
 
         setMessages(prev => [
           ...prev,
@@ -108,35 +97,40 @@ Tips:
 
         if (looksScanned) setShowManualInput(true);
       } else {
-        throw new Error(result.error || 'Failed to extract text');
+        throw new Error(result?.error || 'Failed to extract text');
       }
     } catch (error) {
       console.error('Upload error:', error);
       toast({
         title: 'Upload Failed',
-        description: 'Could not extract the paper text. Please try again.',
+        description: error instanceof Error ? error.message : 'Could not extract the paper text. Please try again.',
         variant: 'destructive',
       });
     } finally {
       setIsLoading(false);
+      e.target.value = '';
     }
   };
 
   const streamChat = async (userMessage: string) => {
-    const CHAT_URL = `https://zjecjayanqsjomtnsxmh.supabase.co/functions/v1/paper-chat`;
+    const chatUrl = `${import.meta.env.VITE_SUPABASE_URL.replace(/\/+$/, '')}/functions/v1/paper-chat`;
     const newMessages = [...messages, { role: 'user' as const, content: userMessage }];
     setMessages(newMessages);
     setIsLoading(true);
 
     try {
-      const response = await fetch(CHAT_URL, {
+      const { data: { session } } = await supabase.auth.getSession();
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+      };
+      if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
+
+      const response = await fetch(chatUrl, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpqZWNqYXlhbnFzam9tdG5zeG1oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTE3MTQ0OTQsImV4cCI6MjA2NzI5MDQ5NH0.vbFI2_wKy0B-jpLmCLdk6jHVdG9gTHjxEXrlH4E6F_I`,
-        },
+        headers,
         body: JSON.stringify({
-          messages: newMessages.map((m) => ({ role: m.role, content: m.content })),
+          messages: newMessages.map((message) => ({ role: message.role, content: message.content })),
           paperContext: uploadedText
             ? {
                 title: paper?.title || 'Unknown Paper',
@@ -161,15 +155,12 @@ Tips:
       const reader = response.body?.getReader();
       const decoder = new TextDecoder();
       let assistantMessage = '';
-
       setMessages((prev) => [...prev, { role: 'assistant', content: '' }]);
 
       while (reader) {
         const { done, value } = await reader.read();
         if (done) break;
         const chunk = decoder.decode(value, { stream: true });
-
-        // Parse only meaningful text (ignore data headers)
         const cleanText = chunk
           .split('\n')
           .map((line) => {
@@ -222,7 +213,6 @@ Tips:
 
   return (
     <div className="flex flex-col h-full bg-gradient-to-b from-background to-muted/20">
-      {/* Status bar */}
       <div className="px-4 py-2 border-b bg-card/50 backdrop-blur-sm">
         <div className="flex items-center gap-2 text-sm">
           {isPaperLoaded ? (
@@ -240,23 +230,23 @@ Tips:
       </div>
 
       <ScrollArea className="flex-1 p-4 space-y-4">
-        {messages.map((msg, i) => (
-          <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'} animate-fade-in`}>
+        {messages.map((message, index) => (
+          <div key={index} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'} animate-fade-in`}>
             <div
               className={`max-w-[85%] px-5 py-3 rounded-2xl shadow-sm ${
-                msg.role === 'user'
+                message.role === 'user'
                   ? 'bg-primary text-primary-foreground'
                   : 'bg-card border border-border'
               }`}
               style={{ wordBreak: 'break-word', overflowWrap: 'anywhere' }}
             >
-              {msg.role === 'assistant' && (
+              {message.role === 'assistant' && (
                 <div className="flex items-center gap-2 mb-2">
                   <Sparkles className="h-4 w-4 text-primary" />
                   <span className="text-xs font-semibold text-primary">AI Assistant</span>
                 </div>
               )}
-              <p className="text-sm whitespace-pre-wrap leading-relaxed">{msg.content}</p>
+              <p className="text-sm whitespace-pre-wrap leading-relaxed">{message.content}</p>
             </div>
           </div>
         ))}
@@ -266,18 +256,18 @@ Tips:
       <div className="p-4 border-t bg-card/50 backdrop-blur-sm">
         <div className="flex flex-col gap-3">
           <div className="flex items-start gap-2">
-            <label 
+            <label
               className={`flex items-center gap-2 cursor-pointer px-4 py-3 rounded-xl text-sm font-medium transition-all ${
-                isPaperLoaded 
-                  ? 'bg-green-500/10 text-green-600 border border-green-500/20' 
+                isPaperLoaded
+                  ? 'bg-green-500/10 text-green-600 border border-green-500/20'
                   : 'bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm'
               }`}
             >
               <Upload className="h-4 w-4" />
               <span className="hidden sm:inline">{isPaperLoaded ? '✓ Loaded' : 'Upload PDF'}</span>
-              <input type="file" accept="application/pdf" hidden onChange={handleFileUpload} disabled={isLoading} />
+              <input type="file" accept="application/pdf,.pdf" hidden onChange={handleFileUpload} disabled={isLoading} />
             </label>
-            <Button variant="secondary" size="sm" onClick={() => setShowManualInput((v) => !v)}>
+            <Button variant="secondary" size="sm" onClick={() => setShowManualInput((value) => !value)}>
               {showManualInput ? 'Hide Paste Text' : 'Paste Text'}
             </Button>
           </div>
@@ -288,7 +278,7 @@ Tips:
                 placeholder="Paste the paper text here (headings, questions, content)..."
                 className="min-h-[120px]"
                 value={uploadedText}
-                onChange={(e) => setUploadedText(e.target.value)}
+                onChange={(event) => setUploadedText(event.target.value)}
               />
               <div className="flex justify-end mt-2">
                 <Button
@@ -316,21 +306,21 @@ Tips:
           <form onSubmit={handleSubmit} className="flex gap-2">
             <Textarea
               value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder={isPaperLoaded ? "Ask your question..." : "Upload or paste the paper text to start chatting..."}
+              onChange={(event) => setInput(event.target.value)}
+              placeholder={isPaperLoaded ? 'Ask your question...' : 'Upload or paste the paper text to start chatting...'}
               className="min-h-[56px] max-h-32 resize-none flex-1 bg-background"
               disabled={isLoading}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  handleSubmit(e);
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.shiftKey) {
+                  event.preventDefault();
+                  handleSubmit(event);
                 }
               }}
             />
-            <Button 
-              type="submit" 
-              disabled={isLoading || !input.trim()} 
-              size="icon" 
+            <Button
+              type="submit"
+              disabled={isLoading || !input.trim()}
+              size="icon"
               className="h-[56px] w-[56px] shadow-sm"
             >
               {isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}

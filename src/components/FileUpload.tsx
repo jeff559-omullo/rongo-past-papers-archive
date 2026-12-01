@@ -45,10 +45,7 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileUpload }) => {
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
     accept: {
-      'application/pdf': ['.pdf'],
-      'application/msword': ['.doc'],
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'],
-      'image/*': ['.png', '.jpg', '.jpeg']
+      'application/pdf': ['.pdf']
     },
     maxSize: 10 * 1024 * 1024, // 10MB
     multiple: false,
@@ -118,7 +115,7 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileUpload }) => {
                 {isDragActive ? 'Drop the file here' : 'Choose a file or drag & drop'}
               </p>
               <p className="text-sm text-gray-500">
-                PDF, DOC, DOCX or image files up to 10MB
+                PDF files up to 10MB
               </p>
             </div>
             <Button type="button" variant="outline" disabled={isUploading}>

@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { X, MessageSquare } from 'lucide-react';
+import { X, MessageSquare, Download, Loader2 } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import PaperAIChat from './PaperAIChat';
 import { useToast } from '@/hooks/use-toast';
+import { supabase } from '@/integrations/supabase/client';
 
 interface PaperViewerProps {
   isOpen: boolean;
@@ -22,64 +23,64 @@ interface PaperViewerProps {
 
 const PaperViewer: React.FC<PaperViewerProps> = ({ isOpen, onClose, paper }) => {
   const [activeTab, setActiveTab] = useState<string>('viewer');
-  const [paperText, setPaperText] = useState<string>('');
-  const [isExtracting, setIsExtracting] = useState(false);
   const [viewerUrl, setViewerUrl] = useState<string>('');
+  const [downloadUrl, setDownloadUrl] = useState<string>('');
+  const [isPreparingViewer, setIsPreparingViewer] = useState(false);
+  const [viewerError, setViewerError] = useState<string>('');
   const { toast } = useToast();
 
   useEffect(() => {
-    if (isOpen && paper && !paperText) {
-      extractPdfText();
+    if (!isOpen || !paper?.file_url) {
+      setViewerUrl('');
+      setDownloadUrl('');
+      setViewerError('');
+      setIsPreparingViewer(false);
+      return;
     }
-  }, [isOpen, paper]);
 
-  // Auto-decide best way to display the PDF
-  useEffect(() => {
-    if (paper?.file_url) {
-      // Prefer HTTPS to avoid mixed content errors
-      let url = paper.file_url;
-      if (!url.startsWith('https://') && url.startsWith('http://')) {
-        url = url.replace('http://', 'https://');
+    let cancelled = false;
+    const preparePaperUrls = async () => {
+      setViewerUrl('');
+      setDownloadUrl('');
+      setViewerError('');
+      setIsPreparingViewer(true);
+      try {
+        const { data: viewData, error: viewError } = await supabase.storage
+          .from('papers')
+          .createSignedUrl(paper.file_url, 4 * 60 * 60);
+        if (viewError) throw viewError;
+
+        const { data: downloadData, error: downloadError } = await supabase.storage
+          .from('papers')
+          .createSignedUrl(paper.file_url, 4 * 60 * 60, { download: true });
+        if (downloadError) throw downloadError;
+        if (!viewData?.signedUrl || !downloadData?.signedUrl) {
+          throw new Error('The paper file could not be prepared.');
+        }
+        if (cancelled) return;
+
+        setViewerUrl(`https://docs.google.com/gview?url=${encodeURIComponent(viewData.signedUrl)}&embedded=true`);
+        setDownloadUrl(downloadData.signedUrl);
+      } catch (error) {
+        console.error('Error preparing paper viewer:', error);
+        if (!cancelled) {
+          setViewerError('This paper could not be opened. Please try again later.');
+          toast({
+            title: 'Paper unavailable',
+            description: 'The file could not be prepared for viewing.',
+            variant: 'destructive',
+          });
+        }
+      } finally {
+        if (!cancelled) setIsPreparingViewer(false);
       }
+    };
 
-      // Some browsers block direct embed; Google viewer is safest fallback
-      const safeViewer = `https://docs.google.com/gview?url=${encodeURIComponent(url)}&embedded=true`;
-      setViewerUrl(safeViewer);
-    }
-  }, [paper]);
-
-  const extractPdfText = async () => {
-    if (!paper?.file_url) return;
-    setIsExtracting(true);
-    try {
-      const response = await fetch('https://zjecjayanqsjomtnsxmh.supabase.co/functions/v1/extract-paper-text', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpqZWNqYXlhbnFzam9tdG5zeG1oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTE3MTQ0OTQsImV4cCI6MjA2NzI5MDQ5NH0.vbFI2_wKy0B-jpLmCLdk6jHVdG9gTHjxEXrlH4E6F_I`
-        },
-        body: JSON.stringify({ fileUrl: paper.file_url })
-      });
-
-      const result = await response.json();
-
-      if (result.success && result.text) {
-        setPaperText(result.text);
-        console.log('Extracted text length:', result.text.length);
-      } else {
-        throw new Error(result.error || 'Failed to extract text');
-      }
-    } catch (error) {
-      console.error('Error extracting PDF text:', error);
-      toast({
-        title: 'Warning',
-        description: 'Could not extract paper content. AI answers may be limited.',
-        variant: 'destructive',
-      });
-    } finally {
-      setIsExtracting(false);
-    }
-  };
+    void preparePaperUrls();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, paper?.file_url, toast]);
 
   if (!paper) return null;
 
@@ -87,8 +88,8 @@ const PaperViewer: React.FC<PaperViewerProps> = ({ isOpen, onClose, paper }) => 
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="w-[95vw] max-w-7xl h-[92vh] md:h-[90vh] flex flex-col p-0 overflow-hidden">
         <DialogHeader className="px-4 md:px-6 py-3 md:py-4 border-b">
-          <div className="flex items-start justify-between">
-            <div className="flex-1 pr-4">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex-1 pr-2">
               <DialogTitle className="text-base md:text-xl font-bold mb-1 break-words leading-snug">
                 {paper.title}
               </DialogTitle>
@@ -96,9 +97,17 @@ const PaperViewer: React.FC<PaperViewerProps> = ({ isOpen, onClose, paper }) => 
                 {paper.course.code} - {paper.course.name}
               </p>
             </div>
-            <Button variant="ghost" size="icon" onClick={onClose} className="shrink-0">
-              <X className="h-4 w-4" />
-            </Button>
+            <div className="flex shrink-0 items-center gap-1">
+              {downloadUrl && (
+                <Button type="button" variant="outline" size="sm" onClick={() => window.open(downloadUrl, '_blank', 'noopener,noreferrer')}>
+                  <Download className="mr-2 h-4 w-4" />
+                  Download
+                </Button>
+              )}
+              <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close paper viewer">
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
         </DialogHeader>
 
@@ -113,21 +122,26 @@ const PaperViewer: React.FC<PaperViewerProps> = ({ isOpen, onClose, paper }) => 
             </TabsList>
           </div>
 
-          {/* VIEWER TAB */}
           <TabsContent value="viewer" className="flex-1 m-0 p-0">
             <div className="w-full h-full relative select-none" onContextMenu={(e) => e.preventDefault()}>
-              <iframe
-                src={viewerUrl}
-                className="w-full h-full border-0 pointer-events-auto"
-                title={paper.title}
-                allow="fullscreen"
-              />
+              {viewerUrl ? (
+                <iframe
+                  src={viewerUrl}
+                  className="w-full h-full border-0 pointer-events-auto"
+                  title={paper.title}
+                  allow="fullscreen"
+                />
+              ) : (
+                <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-muted-foreground">
+                  {isPreparingViewer && <Loader2 className="h-6 w-6 animate-spin" />}
+                  <p>{viewerError || 'Preparing paper preview…'}</p>
+                </div>
+              )}
             </div>
           </TabsContent>
 
-          {/* AI HELP TAB */}
           <TabsContent value="ai-help" className="flex-1 m-0 p-0 overflow-hidden">
-            <PaperAIChat paper={paper} paperText={paperText} isExtracting={isExtracting} />
+            <PaperAIChat paper={paper} />
           </TabsContent>
         </Tabs>
       </DialogContent>
