@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: rongo-past-papers
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: node server.mjs
+    healthCheckPath: /health
+    envVars:
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: ZETUPAY_API_URL
+        sync: false
+      - key: ZETUPAY_SECRET_KEY
+        sync: false
+      - key: ZETUPAY_REDIRECT_URL
+        sync: false
