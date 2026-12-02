@@ -116,7 +116,7 @@ const server = http.createServer(async (request, response) => {
       return;
     }
 
-    const extension = path.extname(filePath).toLower;
+    const extension = path.extname(filePath).toLowerCase();
     response.writeHead(200, {
       'Content-Type': mimeTypes[extension] || 'application/octet-stream',
       'Cache-Control': filePath.endsWith('index.html') ? 'no-cache' : 'public, max-age=3600',
