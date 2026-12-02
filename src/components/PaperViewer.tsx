@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { X, MessageSquare, Download, Loader2 } from 'lucide-react';
+import { X, MessageSquare, Loader2 } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import PaperAIChat from './PaperAIChat';
 import { useToast } from '@/hooks/use-toast';
@@ -24,7 +24,6 @@ interface PaperViewerProps {
 const PaperViewer: React.FC<PaperViewerProps> = ({ isOpen, onClose, paper }) => {
   const [activeTab, setActiveTab] = useState<string>('viewer');
   const [viewerUrl, setViewerUrl] = useState<string>('');
-  const [downloadUrl, setDownloadUrl] = useState<string>('');
   const [isPreparingViewer, setIsPreparingViewer] = useState(false);
   const [viewerError, setViewerError] = useState<string>('');
   const { toast } = useToast();
@@ -32,7 +31,6 @@ const PaperViewer: React.FC<PaperViewerProps> = ({ isOpen, onClose, paper }) => 
   useEffect(() => {
     if (!isOpen || !paper?.file_url) {
       setViewerUrl('');
-      setDownloadUrl('');
       setViewerError('');
       setIsPreparingViewer(false);
       return;
@@ -41,7 +39,6 @@ const PaperViewer: React.FC<PaperViewerProps> = ({ isOpen, onClose, paper }) => 
     let cancelled = false;
     const preparePaperUrls = async () => {
       setViewerUrl('');
-      setDownloadUrl('');
       setViewerError('');
       setIsPreparingViewer(true);
       try {
@@ -50,17 +47,12 @@ const PaperViewer: React.FC<PaperViewerProps> = ({ isOpen, onClose, paper }) => 
           .createSignedUrl(paper.file_url, 4 * 60 * 60);
         if (viewError) throw viewError;
 
-        const { data: downloadData, error: downloadError } = await supabase.storage
-          .from('papers')
-          .createSignedUrl(paper.file_url, 4 * 60 * 60, { download: true });
-        if (downloadError) throw downloadError;
-        if (!viewData?.signedUrl || !downloadData?.signedUrl) {
+        if (!viewData?.signedUrl) {
           throw new Error('The paper file could not be prepared.');
         }
         if (cancelled) return;
 
         setViewerUrl(`https://docs.google.com/gview?url=${encodeURIComponent(viewData.signedUrl)}&embedded=true`);
-        setDownloadUrl(downloadData.signedUrl);
       } catch (error) {
         console.error('Error preparing paper viewer:', error);
         if (!cancelled) {
@@ -82,6 +74,28 @@ const PaperViewer: React.FC<PaperViewerProps> = ({ isOpen, onClose, paper }) => 
     };
   }, [isOpen, paper?.file_url, toast]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const preventCaptureActions = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase();
+      if (key === 'printscreen' || (event.ctrlKey && ['p', 's', 'u'].includes(key)) || (event.metaKey && ['p', 's'].includes(key))) {
+        event.preventDefault();
+      }
+    };
+    const preventContextMenu = (event: Event) => event.preventDefault();
+
+    document.addEventListener('keydown', preventCaptureActions);
+    document.addEventListener('dragstart', preventContextMenu);
+    document.addEventListener('contextmenu', preventContextMenu);
+
+    return () => {
+      document.removeEventListener('keydown', preventCaptureActions);
+      document.removeEventListener('dragstart', preventContextMenu);
+      document.removeEventListener('contextmenu', preventContextMenu);
+    };
+  }, [isOpen]);
+
   if (!paper) return null;
 
   return (
@@ -98,12 +112,6 @@ const PaperViewer: React.FC<PaperViewerProps> = ({ isOpen, onClose, paper }) => 
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-1">
-              {downloadUrl && (
-                <Button type="button" variant="outline" size="sm" onClick={() => window.open(downloadUrl, '_blank', 'noopener,noreferrer')}>
-                  <Download className="mr-2 h-4 w-4" />
-                  Download
-                </Button>
-              )}
               <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close paper viewer">
                 <X className="h-4 w-4" />
               </Button>

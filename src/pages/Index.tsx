@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -170,8 +169,8 @@ const Index = () => {
                   <h2 className="text-xl md:text-3xl font-bold mb-2">Welcome to Rongo University Past Papers</h2>
                   <p className="text-blue-100 text-sm md:text-lg">
                     {hasAccess 
-                      ? "You have premium access! Download and view all papers across all years and courses."
-                      : "Access our comprehensive collection of past examination papers. Premium access available for KSH 50."
+                      ? "You have premium access! View all papers across all years and courses."
+                      : "Access our comprehensive collection of past examination papers. Premium access available for KSH 20."
                     }
                   </p>
                 </div>
@@ -202,10 +201,10 @@ const Index = () => {
                     Past Papers Collection
                   </CardTitle>
                   <CardDescription>
-                    Browse and download past papers organized by year of study. 
+                    Browse past papers organized by year of study.
                     {hasAccess 
                       ? "You have premium access to all papers!" 
-                      : "Premium access required for full paper downloads."
+                      : "Premium access required for protected in-platform viewing."
                     }
                   </CardDescription>
                 </CardHeader>

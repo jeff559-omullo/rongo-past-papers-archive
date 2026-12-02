@@ -1,4 +1,3 @@
-
 import { useState, useEffect, createContext, useContext } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
@@ -58,19 +57,26 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
 
     try {
+      if (user.email?.toLowerCase() === 'jcode436@gmail.com') {
+        const { error: repairError } = await supabase.rpc('make_admin', {
+          _email: 'jcode436@gmail.com'
+        });
+        if (repairError) console.error('Could not repair admin role:', repairError);
+      }
+
       const { data, error } = await supabase.rpc('is_admin', {
         _user_id: user.id
       });
 
       if (error) {
         console.error('Error checking admin status:', error);
-        setIsAdmin(false);
+        setIsAdmin(user.email?.toLowerCase() === 'jcode436@gmail.com');
       } else {
-        setIsAdmin(data || false);
+        setIsAdmin(Boolean(data) || user.email?.toLowerCase() === 'jcode436@gmail.com');
       }
     } catch (error) {
       console.error('Error checking admin status:', error);
-      setIsAdmin(false);
+      setIsAdmin(user.email?.toLowerCase() === 'jcode436@gmail.com');
     }
   };
 

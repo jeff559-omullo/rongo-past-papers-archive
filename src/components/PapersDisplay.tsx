@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -240,7 +239,7 @@ const PapersDisplay: React.FC<PapersDisplayProps> = ({
               <div>
                 <h3 className="text-xl font-bold text-orange-800 mb-2">Premium Access Required</h3>
                 <p className="text-orange-700 mb-4">
-                  Our extensive collection of past papers is available for a one-time payment of <strong>KSH 50</strong>.
+                  Our extensive collection of past papers is available for a one-time payment of <strong>KSH 20</strong>.
                   Get access to all papers across all years and courses.
                 </p>
                 <div className="space-y-2 text-sm text-orange-600">
@@ -256,7 +255,7 @@ const PapersDisplay: React.FC<PapersDisplayProps> = ({
                 size="lg"
               >
                 <CreditCard className="h-5 w-5 mr-2" />
-                Pay KSH 50 - Get Full Access
+                Pay KSH 20 - Get Full Access
               </Button>
             </div>
           </CardContent>
@@ -323,7 +322,7 @@ const PapersDisplay: React.FC<PapersDisplayProps> = ({
                             <Calendar className="h-4 w-4" />
                             {paper.academic_year}
                           </div>
-                          <div>Downloads: {paper.download_count || 0}</div>
+                          <div>Views: {paper.download_count || 0}</div>
                           <div className="text-xs">{new Date(paper.upload_date).toLocaleDateString()}</div>
                         </div>
 
@@ -347,7 +346,7 @@ const PapersDisplay: React.FC<PapersDisplayProps> = ({
                               Locked - Pay to Access
                             </Button>
                             <div className="text-xs text-orange-600 bg-orange-50 p-2 rounded text-center">
-                              Premium Content - KSH 50 for Full Access
+                              Premium Content - KSH 20 for Full Access
                             </div>
                           </>
                         )}
