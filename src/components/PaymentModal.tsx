@@ -26,10 +26,15 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onPaymentS
 
     let stopped = false;
     const poll = async () => {
-      const { data, error: invokeError } = await supabase.functions.invoke('zetupay-payment', {
-        body: { action: 'status', paymentId },
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) return;
+      const response = await fetch('/api/zetupay/status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ paymentId }),
       });
-      if (invokeError) return;
+      const data = await response.json();
       if (data?.status === 'completed') {
         stopped = true;
         await checkAccess();
@@ -53,11 +58,16 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onPaymentS
     setLoading(true);
     setError('');
     try {
-      const { data, error: invokeError } = await supabase.functions.invoke('zetupay-payment', {
-        body: { phoneNumber },
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) throw new Error('Please sign in again');
+      const response = await fetch('/api/zetupay/payment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ phoneNumber }),
       });
-      if (invokeError) throw invokeError;
-      if (!data?.success) throw new Error(data?.error || 'Could not start payment');
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Could not start payment');
 
       setPaymentId(data.paymentId);
       setCheckoutUrl(data.checkoutUrl);
