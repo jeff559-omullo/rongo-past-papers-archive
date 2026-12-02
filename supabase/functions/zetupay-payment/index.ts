@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
+import { PREMIUM_PRICE_KES } from "../mpesa-payment/paymentRules.ts"
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -47,7 +48,9 @@ serve(async (req) => {
       }
 
       if (payment?.transaction_id) {
-        const statusResponse = await fetch(`${apiUrl}/api/v1/payment/${encodeURIComponent(payment.transaction_id)}`)
+        const statusResponse = await fetch(`${apiUrl}/api/v1/payment/${encodeURIComponent(payment.transaction_id)}`, {
+          headers: { "Authorization": `Bearer ${secretKey}`, "Accept": "application/json" },
+        })
         const statusRaw = await statusResponse.text()
         let statusData: any = {}
         try { statusData = JSON.parse(statusRaw) } catch (_) {}
@@ -82,7 +85,7 @@ serve(async (req) => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        amount: 20,
+        amount: PREMIUM_PRICE_KES,
         phoneNumber,
         reference,
         redirectUrl,
@@ -106,7 +109,7 @@ serve(async (req) => {
       .from("user_payments")
       .insert({
         user_id: user.id,
-        amount: 20,
+        amount: PREMIUM_PRICE_KES,
         currency: "KES",
         payment_method: "zetupay",
         phone_number: phoneNumber,
@@ -123,7 +126,7 @@ serve(async (req) => {
       payment_id: payment.id,
       merchant_request_id: waveTransactionId,
       checkout_request_id: paymentKey,
-      amount: 20,
+      amount: PREMIUM_PRICE_KES,
       phone_number: phoneNumber,
     })
 
