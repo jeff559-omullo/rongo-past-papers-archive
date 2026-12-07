@@ -57,26 +57,22 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
 
     try {
-      if (user.email?.toLowerCase() === 'jcode436@gmail.com') {
-        const { error: repairError } = await supabase.rpc('make_admin', {
-          _email: 'jcode436@gmail.com'
-        });
-        if (repairError) console.error('Could not repair admin role:', repairError);
-      }
-
-      const { data, error } = await supabase.rpc('is_admin', {
-        _user_id: user.id
-      });
+      const { data, error } = await supabase
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', user.id)
+        .eq('role', 'admin')
+        .maybeSingle();
 
       if (error) {
         console.error('Error checking admin status:', error);
-        setIsAdmin(user.email?.toLowerCase() === 'jcode436@gmail.com');
+        setIsAdmin(false);
       } else {
-        setIsAdmin(Boolean(data) || user.email?.toLowerCase() === 'jcode436@gmail.com');
+        setIsAdmin(Boolean(data));
       }
     } catch (error) {
       console.error('Error checking admin status:', error);
-      setIsAdmin(user.email?.toLowerCase() === 'jcode436@gmail.com');
+      setIsAdmin(false);
     }
   };
 
