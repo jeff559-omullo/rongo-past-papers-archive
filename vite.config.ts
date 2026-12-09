@@ -10,12 +10,14 @@ export default defineConfig(({ mode }) => ({
     port: 8080,
     proxy: {
       '/api': {
-        target: 'http://127.0.0.1:8083',
+        target: 'https://rongo-past-papers-archive.onrender.com',
         changeOrigin: true,
+        secure: true,
       },
       '/webhooks': {
-        target: 'http://127.0.0.1:8083',
+        target: 'https://rongo-past-papers-archive.onrender.com',
         changeOrigin: true,
+        secure: true,
       },
     },
   },
