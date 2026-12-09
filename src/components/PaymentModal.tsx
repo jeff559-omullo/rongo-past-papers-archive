@@ -29,12 +29,16 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onPaymentS
       const { data: sessionData } = await supabase.auth.getSession();
       const accessToken = sessionData.session?.access_token;
       if (!accessToken) return;
-      const response = await fetch('/api/zetupay/status', {
+      const response = await fetch(`${ZETUPAY_API_BASE}/api/zetupay/status`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
         body: JSON.stringify({ paymentId }),
       });
       const data = await response.json();
+      if (!response.ok) {
+        setError(data.error || 'Could not check payment status');
+        return;
+      }
       if (data?.status === 'completed') {
         stopped = true;
         await checkAccess();
@@ -61,7 +65,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onPaymentS
       const { data: sessionData } = await supabase.auth.getSession();
       const accessToken = sessionData.session?.access_token;
       if (!accessToken) throw new Error('Please sign in again');
-      const response = await fetch('/api/zetupay/payment', {
+      const response = await fetch(`${ZETUPAY_API_BASE}/api/zetupay/payment`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
         body: JSON.stringify({ phoneNumber }),
@@ -70,7 +74,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onPaymentS
       if (!response.ok || !data.success) throw new Error(data.error || 'Could not start payment');
 
       setPaymentId(data.paymentId);
-      setCheckoutUrl(data.checkoutUrl);
+      setCheckoutUrl(data.checkoutUrl || '');
       setShowCheckout(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not start payment');
@@ -78,6 +82,8 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onPaymentS
       setLoading(false);
     }
   };
+
+  const ZETUPAY_API_BASE = (import.meta.env.VITE_ZETUPAY_API_URL || 'https://rongo-past-papers-archive.onrender.com').replace(/\/+$/, '');
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>

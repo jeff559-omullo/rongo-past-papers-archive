@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
-import { PREMIUM_PRICE_KES } from "../mpesa-payment/paymentRules.ts"
+import { PREMIUM_PRICE_KES } from "../_shared/paymentRules.ts"
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204 })
@@ -70,18 +70,6 @@ serve(async (req) => {
           .maybeSingle()
         payment = matchedPayment
       }
-    }
-
-    if (!payment && identifier) {
-      const { data } = await supabase
-        .from("user_payments")
-        .select("id, status")
-        .eq("user_id", identifier)
-        .eq("status", "pending")
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle()
-      payment = data
     }
 
     if (!payment) {

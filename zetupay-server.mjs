@@ -7,7 +7,13 @@ function env(value) {
 }
 
 function json(response, status, body) {
-  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  response.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'authorization, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  });
   response.end(JSON.stringify(body));
 }
 
@@ -168,10 +174,6 @@ export async function webhook(request, response) {
     if (paymentKey) {
       const transactions = await rest(`mpesa_transactions?select=payment_id&or=(checkout_request_id.eq.${encodeURIComponent(paymentKey)},merchant_request_id.eq.${encodeURIComponent(paymentKey)})&limit=1`);
       paymentId = transactions?.[0]?.payment_id;
-    }
-    if (!paymentId && identifier) {
-      const pending = await rest(`user_payments?select=id&user_id=eq.${encodeURIComponent(identifier)}&status=eq.pending&order=created_at.desc&limit=1`);
-      paymentId = pending?.[0]?.id;
     }
     if (!paymentId) { response.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); return response.end('OK'); }
 

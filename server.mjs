@@ -46,6 +46,17 @@ function sendJson(response, status, body) {
 const server = http.createServer(async (request, response) => {
   const url = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`);
 
+  if (request.method === 'OPTIONS' && (url.pathname.startsWith('/api/zetupay/') || url.pathname === '/api/zetupay/callback' || url.pathname === '/webhooks/zetupay')) {
+    response.writeHead(204, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Headers': 'authorization, content-type',
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Cache-Control': 'no-store',
+    });
+    response.end();
+    return;
+  }
+
   if (url.pathname === '/health') {
     sendJson(response, 200, { status: 'ok' });
     return;
